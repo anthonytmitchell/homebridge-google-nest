@@ -90,6 +90,12 @@
         "default": 30,
         "required": false
       },
+      "offlineNoResponse": {
+        "title": "Show a turned-off camera as \"No Response\" in the Home app until it is back (turn off if it causes problems)",
+        "type": "boolean",
+        "default": true,
+        "required": false
+      },
       "offlineSnapshot": {
         "title": "How a turned-off camera appears in the Home app",
         "type": "string",

@@ -3,6 +3,7 @@ import {
     Logger, API, Service, Nullable, CharacteristicValue
 } from 'homebridge';
 import {Platform} from './Platform';
+import {Config} from './Config';
 import {Camera} from "./sdm/Camera";
 import {Accessory} from "./Accessory";
 
@@ -42,7 +43,13 @@ export abstract class MotionAccessory<T extends Camera> extends Accessory<T> {
         }, this.motionDecay)
     }
 
-    private handleMotionDetectedGet(): Nullable<CharacteristicValue> {
+    private async handleMotionDetectedGet(): Promise<Nullable<CharacteristicValue>> {
+        // A camera that is off: fail the read, which makes the Home app show the whole accessory
+        // as "No Response" (and keep showing it) instead of a stale picture.
+        const config = this.platform.platformConfig as unknown as Config;
+        if (config.offlineNoResponse !== false && await this.device.isOffline()) {
+            throw new this.api.hap.HapStatusError(this.api.hap.HAPStatus.SERVICE_COMMUNICATION_FAILURE);
+        }
         return !!(this.lastMotion && Date.now() - this.lastMotion <= this.motionDecay);
     }
 }

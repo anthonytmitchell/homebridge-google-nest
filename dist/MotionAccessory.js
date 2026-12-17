@@ -26,7 +26,13 @@ class MotionAccessory extends Accessory_1.Accessory {
             }
         }, this.motionDecay);
     }
-    handleMotionDetectedGet() {
+    async handleMotionDetectedGet() {
+        // A camera that is off: fail the read, which makes the Home app show the whole accessory
+        // as "No Response" (and keep showing it) instead of a stale picture.
+        const config = this.platform.platformConfig;
+        if (config.offlineNoResponse !== false && await this.device.isOffline()) {
+            throw new this.api.hap.HapStatusError(-70402 /* SERVICE_COMMUNICATION_FAILURE */);
+        }
         return !!(this.lastMotion && Date.now() - this.lastMotion <= this.motionDecay);
     }
 }
