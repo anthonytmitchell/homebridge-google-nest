@@ -133,12 +133,12 @@
         "required": false
       },
       "offlineSnapshot": {
-        "title": "How a turned-off camera appears in the Home app",
+        "title": "How a turned-off or unreachable camera appears in the Home app",
         "type": "string",
-        "default": "noResponse",
+        "default": "image",
         "oneOf": [
-          { "title": "HomeKit's own \"No Response\" message", "enum": ["noResponse"] },
-          { "title": "Plain grey tile", "enum": ["greyImage"] }
+          { "title": "Steady picture that looks like HomeKit's \"No Response\" tile", "enum": ["image"] },
+          { "title": "HomeKit's own \"No Response\" message (can flicker)", "enum": ["noResponse"] }
         ],
         "required": false
       },

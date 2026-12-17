@@ -235,9 +235,10 @@ export abstract class StreamingDelegate<T extends CameraController> implements C
 
   handleSnapshotRequest(request: SnapshotRequest, callback: SnapshotRequestCallback): void {
     (async () => {
-      // A camera that is off: let HomeKit show its own "No Response" instead of a picture
-      // (unless the user chose the plain grey tile).
-      if ((this.config.offlineSnapshot ?? 'noResponse') === 'noResponse' && await this.camera.isOffline()) {
+      // A camera that is off or unreachable. By default it gets a picture that looks like HomeKit's
+      // own "No Response" tile, which stays steady. With offlineSnapshot "noResponse" the request
+      // fails instead, so HomeKit shows its real "No Response" (which tends to flicker).
+      if (this.config.offlineSnapshot === 'noResponse' && await this.camera.isOffline()) {
         callback(new Error('Camera is off or offline'));
         return;
       }

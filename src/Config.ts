@@ -19,9 +19,10 @@ export type Config = {
     // Minutes between background checks that refresh each camera's snapshot and notice cameras
     // that were turned off or on (default 30, 0 = only check once at startup).
     snapshotRefreshMinutes?: number,
-    // How a camera that is off appears in the Home app: "noResponse" (HomeKit's own message,
-    // default) or "greyImage" (a plain grey tile).
-    offlineSnapshot?: 'noResponse' | 'greyImage',
+    // How a camera that is off or unreachable appears in the Home app: "image" (default, a steady
+    // picture that looks like HomeKit's No Response tile) or "noResponse" (HomeKit's own message,
+    // which can flicker). "greyImage" is the old name for "image".
+    offlineSnapshot?: 'image' | 'noResponse' | 'greyImage',
     // Report a camera that is off to HomeKit as unreachable ("No Response" that stays), by failing
     // reads of its motion sensor (default true).
     offlineNoResponse?: boolean,

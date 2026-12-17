@@ -46,8 +46,10 @@ export abstract class MotionAccessory<T extends Camera> extends Accessory<T> {
     private async handleMotionDetectedGet(): Promise<Nullable<CharacteristicValue>> {
         // A camera that is off: fail the read, which makes the Home app show the whole accessory
         // as "No Response" (and keep showing it) instead of a stale picture.
+        // Only in "noResponse" mode: in the default "image" mode the tile shows a No Response look-alike
+        // picture and the camera stays reachable, so HomeKit does not draw a second message over it.
         const config = this.platform.platformConfig as unknown as Config;
-        if (config.offlineNoResponse !== false && await this.device.isOffline()) {
+        if (config.offlineSnapshot === 'noResponse' && config.offlineNoResponse !== false && await this.device.isOffline()) {
             throw new this.api.hap.HapStatusError(this.api.hap.HAPStatus.SERVICE_COMMUNICATION_FAILURE);
         }
         return !!(this.lastMotion && Date.now() - this.lastMotion <= this.motionDecay);
