@@ -125,6 +125,11 @@ export abstract class StreamingDelegate<T extends CameraController> implements C
       }
     }
 
+    // Startup diagnostic: what Google currently reports for this camera's connectivity.
+    camera.isOffline()
+        .then(offline => this.log.info(`Connectivity reported by Google: ${offline ? 'OFFLINE' : 'ONLINE'}`, camera.getDisplayName()))
+        .catch(() => { /* diagnostic only */ });
+
     api.on(APIEvent.SHUTDOWN, () => {
       for (const session in this.ongoingSessions) {
         this.stopStream(session);

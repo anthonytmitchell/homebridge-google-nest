@@ -37,28 +37,40 @@ export class Camera extends Device {
         return connectivity?.status === Traits.ConnectivityStatusType.OFFLINE;
     }
 
+    private lastSnapshotSource: string | undefined;
+
+    // Logged at info level, but only when the source changes, so it stays quiet.
+    private noteSnapshotSource(source: string): void {
+        if (source === this.lastSnapshotSource) return;
+        this.lastSnapshotSource = source;
+        this.log.info(`Snapshot source: ${source}`, this.getDisplayName());
+    }
+
     async getSnapshot(): Promise<Buffer | undefined> {
         // An offline camera gets a clear message instead of a stale picture or a logo.
         if (await this.isOffline()) {
-            this.log.debug('Snapshot: camera is offline, using offline image.', this.getDisplayName());
+            this.noteSnapshotSource('offline image (Google reports the camera as OFFLINE)');
             return await fs.promises.readFile(path.join(__dirname, "..", "res", "camera-offline.jpg"));
         }
 
-        if (this.image) return this.image;
+        if (this.image) {
+            this.noteSnapshotSource('recent event image');
+            return this.image;
+        }
 
         // Last frame cached from a live view (any age is better than a logo).
         if (this.snapshotFile) {
             try {
                 const cached = await fs.promises.readFile(this.snapshotFile);
                 if (cached.length > 0) {
-                    this.log.debug(`Snapshot: using cached frame ${this.snapshotFile} (${cached.length} bytes).`, this.getDisplayName());
+                    this.noteSnapshotSource('cached frame from the last live view');
                     return cached;
                 }
             } catch (e: any) {
-                this.log.debug(`Snapshot: no cached frame at ${this.snapshotFile} (${e?.code ?? e}).`, this.getDisplayName());
+                this.noteSnapshotSource(`logo (no cached frame yet: ${e?.code ?? e})`);
             }
         } else {
-            this.log.debug('Snapshot: caching is not enabled for this camera.', this.getDisplayName());
+            this.noteSnapshotSource('logo (snapshot caching is not enabled for this camera)');
         }
 
         //Nest cams do not have any method to get a current snapshot,

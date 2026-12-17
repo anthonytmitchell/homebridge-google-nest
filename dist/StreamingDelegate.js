@@ -58,6 +58,10 @@ class StreamingDelegate {
                 this.log.warn(`Snapshot caching disabled: ${(_b = e === null || e === void 0 ? void 0 : e.message) !== null && _b !== void 0 ? _b : e}`, camera.getDisplayName());
             }
         }
+        // Startup diagnostic: what Google currently reports for this camera's connectivity.
+        camera.isOffline()
+            .then(offline => this.log.info(`Connectivity reported by Google: ${offline ? 'OFFLINE' : 'ONLINE'}`, camera.getDisplayName()))
+            .catch(() => { });
         api.on("shutdown" /* SHUTDOWN */, () => {
             for (const session in this.ongoingSessions) {
                 this.stopStream(session);
