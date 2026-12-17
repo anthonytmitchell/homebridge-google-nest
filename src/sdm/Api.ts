@@ -1,6 +1,6 @@
 import _ from 'lodash';
 import * as google from 'googleapis';
-import {describeApiError} from "./ApiError";
+import {describeApiError, signInHint} from "./ApiError";
 import * as pubsub from '@google-cloud/pubsub';
 import {Logger} from 'homebridge';
 import {Config} from "../Config";
@@ -96,7 +96,7 @@ export class SmartDeviceManagement {
                 }
             });
             this.subscription.on('error', error => {
-                this.log.error("Plugin initialization failed, there was a failure with event subscription. Did you read the readme: https://github.com/potmat/homebridge-google-nest-sdm#where-do-the-config-values-come-from", error);
+                this.log.error("Plugin initialization failed, there was a failure with event subscription." + signInHint(error) + " Did you read the readme: https://github.com/potmat/homebridge-google-nest-sdm#where-do-the-config-values-come-from", error);
                 this.subscribed = false;
             });
         } catch (error: any) {
@@ -133,7 +133,7 @@ export class SmartDeviceManagement {
                 })
                 .value();
         } catch (error: any) {
-            this.log.error(`Could not execute device LIST request: ${describeApiError(error)}`);
+            this.log.error(`Could not execute device LIST request: ${describeApiError(error)}${signInHint(error)}`);
         }
 
         return this.devices;

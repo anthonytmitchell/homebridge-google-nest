@@ -1,0 +1,175 @@
+<div class="card card-body mb-3">
+  <h5 class="mb-1">Google sign-in</h5>
+  <p class="text-muted mb-3" style="font-size: 0.9em;">
+    This plugin uses two Google sign-ins. If devices stop loading, cameras can't be switched, or the log
+    mentions an expired, revoked or invalid sign-in (for example after a Google password change), use
+    <b>Reconnect</b> below, then restart Homebridge.
+  </p>
+
+  <div class="d-flex align-items-center justify-content-between mb-2">
+    <div>
+      <b>Nest devices</b>
+      <div class="text-muted" style="font-size: 0.85em;">Cameras, doorbells, thermostats, live streams and events</div>
+      <div id="status-nest" style="font-size: 0.9em;">Checking...</div>
+    </div>
+    <button id="btn-nest" class="btn btn-primary" type="button">Reconnect</button>
+  </div>
+  <hr class="my-2">
+  <div class="d-flex align-items-center justify-content-between mb-2">
+    <div>
+      <b>Google Home (camera on/off)</b>
+      <div class="text-muted" style="font-size: 0.85em;">Optional: switching cameras on and off, and reading their real state</div>
+      <div id="status-home" style="font-size: 0.9em;">Checking...</div>
+    </div>
+    <button id="btn-home" class="btn btn-primary" type="button">Connect</button>
+  </div>
+
+  <div id="pair" class="mt-3 p-3 border rounded" style="display: none;">
+    <div id="pair-title" class="mb-2"><b></b></div>
+    <ol style="padding-left: 1.2em; margin-bottom: 0.75em;">
+      <li>Click <b>Open Google sign-in</b>, sign in and approve access<span id="pair-nest-note"> (turn on every Nest device you want in HomeKit)</span>.</li>
+      <li>Google then shows a google.com page that may look like an error. That is expected.</li>
+      <li>Copy the <b>full address</b> from your browser's address bar and paste it below.</li>
+    </ol>
+    <button id="btn-open" class="btn btn-secondary mb-2" type="button">Open Google sign-in</button>
+    <textarea id="pasted" class="form-control mb-2" rows="3" placeholder="https://www.google.com/?code=4/0A...&amp;scope=..."></textarea>
+    <button id="btn-finish" class="btn btn-success" type="button">Finish</button>
+    <button id="btn-cancel" class="btn btn-link" type="button">Cancel</button>
+    <div id="pair-error" class="text-danger mt-2" style="display: none;"></div>
+  </div>
+</div>
+
+<script>
+(async () => {
+  const PLATFORM = 'homebridge-google-nest-sdm';
+  const $ = (id) => document.getElementById(id);
+  let pairing = null; // 'nest' or 'home' while a sign-in is in progress
+
+  const STATUS_TEXT = {
+    ok: ['Connected', 'text-success'],
+    missing: ['Not set up', 'text-muted'],
+    incomplete: ['Fill in the Client ID and Client Secret in the settings below first', 'text-warning'],
+    expired: ['Sign-in expired or was revoked. Click Reconnect', 'text-danger'],
+    badClient: ['Google did not accept the Client ID / Client Secret', 'text-danger'],
+    network: ['Could not check (no internet connection to Google?)', 'text-warning'],
+    error: ['Could not check', 'text-warning'],
+  };
+
+  async function currentConfig() {
+    const configs = await homebridge.getPluginConfig();
+    return configs && configs[0] ? configs[0] : { platform: PLATFORM };
+  }
+
+  function showStatus(id, result) {
+    const [text, cls] = STATUS_TEXT[result.state] || STATUS_TEXT.error;
+    const el = $(id);
+    el.className = cls;
+    el.textContent = text + (result.detail ? ' (' + result.detail + ')' : '');
+  }
+
+  async function refreshStatus() {
+    try {
+      const config = await currentConfig();
+      const status = await homebridge.request('/status', {
+        clientId: config.clientId,
+        clientSecret: config.clientSecret,
+        refreshToken: config.refreshToken,
+        homeClientId: config.homeClientId,
+        homeClientSecret: config.homeClientSecret,
+        homeRefreshToken: config.homeRefreshToken,
+      });
+      showStatus('status-nest', status.nest);
+      showStatus('status-home', status.home);
+      $('btn-nest').textContent = status.nest.state === 'missing' ? 'Connect' : 'Reconnect';
+      $('btn-home').textContent = status.home.state === 'missing' ? 'Connect' : 'Reconnect';
+    } catch (e) {
+      showStatus('status-nest', { state: 'error' });
+      showStatus('status-home', { state: 'error' });
+    }
+  }
+
+  function setPairError(message) {
+    const el = $('pair-error');
+    el.textContent = message || '';
+    el.style.display = message ? 'block' : 'none';
+  }
+
+  async function startPairing(kind) {
+    setPairError('');
+    const config = await currentConfig();
+    const clientId = kind === 'home' ? (config.homeClientId || config.clientId) : config.clientId;
+    const missing = [];
+    if (!clientId) missing.push('Client ID');
+    if (kind === 'nest' && !config.projectId) missing.push('SDM Project ID');
+    if (!(kind === 'home' ? (config.homeClientSecret || config.clientSecret) : config.clientSecret)) missing.push('Client Secret');
+    if (missing.length) {
+      homebridge.toast.error('Fill in ' + missing.join(', ') + ' in the settings below first.');
+      return;
+    }
+    pairing = kind;
+    $('pair-title').firstChild.textContent = kind === 'nest' ? 'Reconnect Nest devices' : 'Connect Google Home';
+    $('pair-nest-note').style.display = kind === 'nest' ? 'inline' : 'none';
+    $('pasted').value = '';
+    $('pair').style.display = 'block';
+  }
+
+  async function openGoogle() {
+    setPairError('');
+    try {
+      const config = await currentConfig();
+      const kind = pairing;
+      const { url } = await homebridge.request('/auth-url', {
+        kind,
+        clientId: kind === 'home' ? (config.homeClientId || config.clientId) : config.clientId,
+        projectId: config.projectId,
+      });
+      window.open(url, '_blank', 'noopener');
+    } catch (e) {
+      setPairError(e.message || 'Could not build the sign-in link.');
+    }
+  }
+
+  async function finish() {
+    setPairError('');
+    const kind = pairing;
+    const pasted = $('pasted').value;
+    if (!pasted.trim()) {
+      setPairError('Paste the address from the google.com page first.');
+      return;
+    }
+    homebridge.showSpinner();
+    try {
+      const config = await currentConfig();
+      const { refreshToken } = await homebridge.request('/connect', {
+        kind,
+        clientId: kind === 'home' ? (config.homeClientId || config.clientId) : config.clientId,
+        clientSecret: kind === 'home' ? (config.homeClientSecret || config.clientSecret) : config.clientSecret,
+        pasted,
+      });
+      const updated = Object.assign({}, config, kind === 'nest' ? { refreshToken } : { homeRefreshToken: refreshToken });
+      await homebridge.updatePluginConfig([updated]);
+      await homebridge.savePluginConfig();
+      $('pair').style.display = 'none';
+      pairing = null;
+      homebridge.toast.success('Connected and saved. Restart Homebridge to use it.');
+      await refreshStatus();
+    } catch (e) {
+      setPairError(e.message || 'Could not finish the sign-in.');
+    } finally {
+      homebridge.hideSpinner();
+    }
+  }
+
+  $('btn-nest').addEventListener('click', () => startPairing('nest'));
+  $('btn-home').addEventListener('click', () => startPairing('home'));
+  $('btn-open').addEventListener('click', openGoogle);
+  $('btn-finish').addEventListener('click', finish);
+  $('btn-cancel').addEventListener('click', () => {
+    $('pair').style.display = 'none';
+    pairing = null;
+  });
+
+  homebridge.showSchemaForm();
+  await refreshStatus();
+})();
+</script>

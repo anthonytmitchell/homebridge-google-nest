@@ -9,7 +9,7 @@
 // log, which users routinely paste into GitHub issues. Never stringify one of
 // these errors; use describeApiError() to log a short, safe summary instead.
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.describeApiError = exports.isRateLimited = void 0;
+exports.describeApiError = exports.signInHint = exports.isRateLimited = void 0;
 /**
  * True when an error is Google's rate-limit response (HTTP 429 /
  * RESOURCE_EXHAUSTED). Works for both GaxiosError and axios error shapes.
@@ -23,6 +23,20 @@ function isRateLimited(error) {
     return /rate limit|RESOURCE_EXHAUSTED/i.test(message);
 }
 exports.isRateLimited = isRateLimited;
+/**
+ * A plain-language next step when an error means the saved Google sign-in no longer works
+ * (expired, revoked after a password change or app removal, wrong client details, wrong
+ * permissions). Returns an empty string for any other error.
+ */
+function signInHint(error) {
+    var _a, _b, _c, _d, _e;
+    const text = `${(_c = (_b = (_a = error === null || error === void 0 ? void 0 : error.response) === null || _a === void 0 ? void 0 : _a.status) !== null && _b !== void 0 ? _b : error === null || error === void 0 ? void 0 : error.code) !== null && _c !== void 0 ? _c : ''} ${(_d = apiMessage(error)) !== null && _d !== void 0 ? _d : ''} ${(_e = error === null || error === void 0 ? void 0 : error.message) !== null && _e !== void 0 ? _e : ''}`;
+    if (/invalid_grant|invalid_client|unauthorized_client|insufficient (authentication )?scopes|HTTP 401|\b401\b|UNAUTHENTICATED|token has been expired or revoked/i.test(text)) {
+        return ' The saved Google sign-in no longer works. Open this plugin\'s settings in Homebridge and click Reconnect, then restart Homebridge.';
+    }
+    return '';
+}
+exports.signInHint = signInHint;
 /**
  * A short, credential-free description of a Google/axios error, safe to log.
  *

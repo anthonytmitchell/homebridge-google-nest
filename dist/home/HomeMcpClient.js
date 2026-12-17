@@ -98,7 +98,7 @@ class HomeMcpClient {
                     return this.accessToken;
                 }
                 catch (error) {
-                    throw new Error(`Google Home sign-in failed: ${(0, ApiError_1.describeApiError)(error)}`);
+                    throw new Error(`Google Home sign-in failed: ${(0, ApiError_1.describeApiError)(error)}${(0, ApiError_1.signInHint)(error)}`);
                 }
                 finally {
                     this.refreshing = undefined;

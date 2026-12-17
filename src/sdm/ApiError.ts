@@ -20,6 +20,19 @@ export function isRateLimited(error: any): boolean {
 }
 
 /**
+ * A plain-language next step when an error means the saved Google sign-in no longer works
+ * (expired, revoked after a password change or app removal, wrong client details, wrong
+ * permissions). Returns an empty string for any other error.
+ */
+export function signInHint(error: any): string {
+    const text = `${error?.response?.status ?? error?.code ?? ''} ${apiMessage(error) ?? ''} ${error?.message ?? ''}`;
+    if (/invalid_grant|invalid_client|unauthorized_client|insufficient (authentication )?scopes|HTTP 401|\b401\b|UNAUTHENTICATED|token has been expired or revoked/i.test(text)) {
+        return ' The saved Google sign-in no longer works. Open this plugin\'s settings in Homebridge and click Reconnect, then restart Homebridge.';
+    }
+    return '';
+}
+
+/**
  * A short, credential-free description of a Google/axios error, safe to log.
  *
  * Reads only known scalar fields (HTTP status and the API's own error message);

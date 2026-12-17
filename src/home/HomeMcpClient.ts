@@ -1,5 +1,5 @@
 import axios from 'axios';
-import {describeApiError} from '../sdm/ApiError';
+import {describeApiError, signInHint} from '../sdm/ApiError';
 
 /**
  * Minimal client for Google's Home MCP server (https://home.googleapis.com/mcp), the official
@@ -107,7 +107,7 @@ export class HomeMcpClient {
                     this.accessTokenExpiresAt = Date.now() + (Number(response.data.expires_in) || 3000) * 1000;
                     return this.accessToken;
                 } catch (error: any) {
-                    throw new Error(`Google Home sign-in failed: ${describeApiError(error)}`);
+                    throw new Error(`Google Home sign-in failed: ${describeApiError(error)}${signInHint(error)}`);
                 } finally {
                     this.refreshing = undefined;
                 }

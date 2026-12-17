@@ -21,6 +21,21 @@ This is a fork of [potmat/homebridge-google-nest-sdm](https://github.com/potmat/
 - **Cameras that are off or unreachable:** requests are not repeated against Google's rate limit, and HomeKit shows the right state.
 - **Camera on/off from HomeKit (optional):** with a Google Home refresh token, HomeKit's native camera on/off switch turns the camera on or off, and each camera's real on/off state is read from Google. This uses Google's official Google Home MCP server (early access; it currently requires a Google Home Premium Advanced subscription). Nothing is copied from unofficial Nest/Google Home libraries and no browser cookies are used.
 
+## If a Google sign-in stops working (start here)
+
+This plugin has two Google sign-ins, each stored as a refresh token in the plugin settings:
+
+| Setting | What it is for |
+| --- | --- |
+| **Refresh Token** | Nest devices, live streams and events (Smart Device Management API) |
+| **Google Home refresh token** | Optional: camera on/off and each camera's real on/off state |
+
+Tokens can stop working after a Google password change, if you remove the app's access in your Google Account, or if the OAuth client or its secret changes. Typical signs in the Homebridge log: `invalid_grant`, `HTTP 401`, `insufficient authentication scopes`, or "The saved Google sign-in no longer works".
+
+**To fix it:** open this plugin's settings in the Homebridge UI. At the top is a **Google sign-in** panel that shows whether each sign-in still works. Click **Reconnect** next to the one that is broken, sign in with Google, copy the address of the google.com page you land on, paste it into the box, and click **Finish**. The token is saved into the settings for you. Then restart Homebridge.
+
+The panel needs the **Client ID**, **Client Secret** and (for Nest) **SDM Project ID** to be filled in below it. These come from your Google Cloud project and the Device Access console; see "Where do the config values come from?" below. If the panel is missing, `tools/get-sdm-refresh-token.ps1` and `tools/get-home-refresh-token.ps1` do the same job from a Windows PowerShell prompt.
+
 ## Google Home camera on/off setup
 
 1. In the Google Cloud project that holds your OAuth client, enable the **Home API**.
