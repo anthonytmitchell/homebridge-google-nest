@@ -146,9 +146,9 @@ class StreamingDelegate {
             return;
         const Active = this.hap.Characteristic.HomeKitCameraActive;
         const characteristic = operatingMode.getCharacteristic(Active);
-        this.camera.onHomePowerState = (on) => {
+        this.camera.addHomePowerListener((on) => {
             characteristic.updateValue(on ? Active.ON : Active.OFF);
-        };
+        });
         characteristic.onSet(async (value) => {
             var _a;
             // Without Google Home control configured this stays a HomeKit-only setting, as before.

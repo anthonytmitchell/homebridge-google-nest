@@ -31,6 +31,8 @@ Each SDM camera is matched to its Google Home camera by name. If a camera cannot
 
     "homeCameraNames": { "<sdm device id>": "<name shown in the Google Home app>" }
 
+Each camera also gets an on/off **switch tile** (named "<camera> Power"). Assign it to the camera's room in the Home app so it shows next to the camera. Turn the switches off with `"homeSwitch": false`.
+
 Treat the refresh token like a password. Turn the feature off at any time with `"homeControl": false`.
 
 # Installation

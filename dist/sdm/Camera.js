@@ -42,6 +42,10 @@ class Camera extends Device_1.Device {
         this.nextStreamAttempt = 0;
         // True once this camera is matched to a Google Home camera and its state is being read.
         this.homeControlActive = false;
+        // When HomeKit (or the power switch) last sent an on/off command, so a poll that still shows the
+        // old state a moment later does not flip the switch back.
+        this.homePowerCommandedAt = 0;
+        this.homePowerListeners = [];
     }
     getDisplayName() {
         return this.displayName ? this.displayName + ' Camera' : 'Unknown';
@@ -55,6 +59,26 @@ class Camera extends Device_1.Device {
         else if (/not available for streaming/i.test((0, ApiError_1.describeApiError)(error))) {
             this.streamUnavailable = true;
             this.nextStreamAttempt = Date.now() + Camera.UNAVAILABLE_RETRY_MS;
+        }
+    }
+    // Called whenever the camera's on/off state changes (to keep HomeKit's controls in sync).
+    addHomePowerListener(listener) {
+        this.homePowerListeners.push(listener);
+    }
+    // Records the camera's on/off state and tells listeners when it changed.
+    updateHomePower(on) {
+        var _a;
+        const changed = this.homePowerOn !== on;
+        this.homePowerOn = on;
+        if (changed) {
+            for (const listener of this.homePowerListeners) {
+                try {
+                    listener(on);
+                }
+                catch (e) {
+                    this.log.debug(`Power listener failed: ${(_a = e === null || e === void 0 ? void 0 : e.message) !== null && _a !== void 0 ? _a : e}`, this.getDisplayName());
+                }
+            }
         }
     }
     // The name set for the camera in the Google Home / Nest app, when SDM reports it.

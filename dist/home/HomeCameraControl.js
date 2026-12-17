@@ -84,7 +84,6 @@ class HomeCameraControl {
     }
     // Matching is done once states are first read, then reused (names rarely change).
     apply(states) {
-        var _a;
         if (!this.matched) {
             this.matchAll(states);
             this.matched = true;
@@ -97,13 +96,16 @@ class HomeCameraControl {
                 continue;
             camera.homeControlActive = true;
             camera.homeConnectivity = state.connectivity;
+            if (state.on === undefined)
+                continue;
+            // Just after a command, Google may still report the old state for a few seconds.
+            const settling = Date.now() - camera.homePowerCommandedAt < HomeCameraControl.SETTLE_MS;
+            if (settling && state.on !== camera.homePowerOn)
+                continue;
             const previous = camera.homePowerOn;
-            camera.homePowerOn = state.on;
-            if (state.on !== undefined && state.on !== previous) {
-                if (previous !== undefined) {
-                    this.log.info(`Camera was turned ${state.on ? 'on' : 'off'}.`, camera.getDisplayName());
-                }
-                (_a = camera.onHomePowerState) === null || _a === void 0 ? void 0 : _a.call(camera, state.on);
+            camera.updateHomePower(state.on);
+            if (previous !== undefined && previous !== state.on) {
+                this.log.info(`Camera was turned ${state.on ? 'on' : 'off'}.`, camera.getDisplayName());
             }
         }
     }
@@ -173,14 +175,17 @@ class HomeCameraControl {
             await this.client.setCameraOn(fresh, on);
         }
         this.log.info(`Camera turned ${on ? 'on' : 'off'} from HomeKit.`, camera.getDisplayName());
-        camera.homePowerOn = on;
-        // Confirm with Google shortly (the camera takes a few seconds to come online).
-        this.schedule(5000);
+        camera.homePowerCommandedAt = Date.now();
+        camera.updateHomePower(on);
+        // Confirm with Google once the camera has had time to change state.
+        this.schedule(HomeCameraControl.SETTLE_MS - 3000);
     }
 }
 exports.HomeCameraControl = HomeCameraControl;
 HomeCameraControl.DEFAULT_POLL_SECONDS = 60;
 HomeCameraControl.MIN_POLL_SECONDS = 15;
+// After sending a command, ignore a poll that still shows the old state for this long.
+HomeCameraControl.SETTLE_MS = 15 * 1000;
 HomeCameraControl.RATE_LIMIT_PAUSE_MS = 60 * 1000;
 HomeCameraControl.ERROR_LOG_INTERVAL_MS = 5 * 60 * 1000;
 //# sourceMappingURL=HomeCameraControl.js.map

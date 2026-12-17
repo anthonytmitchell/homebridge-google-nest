@@ -68,6 +68,12 @@
         "default": true,
         "required": false
       },
+      "homeSwitch": {
+        "title": "Add an on/off switch tile for each camera in the Home app (assign it to the camera's room)",
+        "type": "boolean",
+        "default": true,
+        "required": false
+      },
       "homePollSeconds": {
         "title": "How often to read each camera's on/off state from Google Home (seconds)",
         "type": "integer",

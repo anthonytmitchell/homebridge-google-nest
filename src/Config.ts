@@ -37,6 +37,8 @@ export type Config = {
     homePollSeconds?: number,
     // Set false to turn the Google Home control off while keeping the token in the config.
     homeControl?: boolean,
+    // Add an on/off switch tile per camera in the Home app (default true while Google Home control is on).
+    homeSwitch?: boolean,
     // Manual name matching: SDM device id (last part of its name) -> name in the Google Home app.
     homeCameraNames?: Record<string, string>
 }

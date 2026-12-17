@@ -61,8 +61,31 @@ export class Camera extends Device {
     homeControlActive = false;
     // Switches the camera on or off through Google Home. Set by HomeCameraControl.
     setHomePower: ((on: boolean) => Promise<void>) | undefined;
-    // Called when the on/off state read from Google Home changes (to update HomeKit).
-    onHomePowerState: ((on: boolean) => void) | undefined;
+    // When HomeKit (or the power switch) last sent an on/off command, so a poll that still shows the
+    // old state a moment later does not flip the switch back.
+    homePowerCommandedAt = 0;
+
+    private readonly homePowerListeners: Array<(on: boolean) => void> = [];
+
+    // Called whenever the camera's on/off state changes (to keep HomeKit's controls in sync).
+    addHomePowerListener(listener: (on: boolean) => void): void {
+        this.homePowerListeners.push(listener);
+    }
+
+    // Records the camera's on/off state and tells listeners when it changed.
+    updateHomePower(on: boolean): void {
+        const changed = this.homePowerOn !== on;
+        this.homePowerOn = on;
+        if (changed) {
+            for (const listener of this.homePowerListeners) {
+                try {
+                    listener(on);
+                } catch (e: any) {
+                    this.log.debug(`Power listener failed: ${e?.message ?? e}`, this.getDisplayName());
+                }
+            }
+        }
+    }
 
     // The name set for the camera in the Google Home / Nest app, when SDM reports it.
     getCustomName(): string | undefined {

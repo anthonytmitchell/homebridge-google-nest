@@ -13,6 +13,7 @@ const EcoMode = require("./EcoMode");
 const FanAccessory_1 = require("./FanAccessory");
 const UnknownDevice_1 = require("./sdm/UnknownDevice");
 const HomeCameraControl_1 = require("./home/HomeCameraControl");
+const CameraPowerSwitchAccessory_1 = require("./CameraPowerSwitchAccessory");
 let IEcoMode;
 /**
  * HomebridgePlatform
@@ -148,12 +149,39 @@ class Platform {
             }
         }
         // Optional: read and switch camera on/off through Google Home.
-        if (HomeCameraControl_1.HomeCameraControl.isConfigured(this.config) && !this.homeControl) {
-            const cameras = devices.filter((device) => device instanceof Camera_1.Camera);
-            if (cameras.length > 0) {
-                this.homeControl = new HomeCameraControl_1.HomeCameraControl(this.log, this.config, cameras);
-                this.homeControl.start();
-                this.api.on('shutdown', () => { var _a; return (_a = this.homeControl) === null || _a === void 0 ? void 0 : _a.stop(); });
+        const cameras = devices.filter((device) => device instanceof Camera_1.Camera);
+        const homeConfigured = HomeCameraControl_1.HomeCameraControl.isConfigured(this.config);
+        if (homeConfigured && !this.homeControl && cameras.length > 0) {
+            this.homeControl = new HomeCameraControl_1.HomeCameraControl(this.log, this.config, cameras);
+            this.homeControl.start();
+            this.api.on('shutdown', () => { var _a; return (_a = this.homeControl) === null || _a === void 0 ? void 0 : _a.stop(); });
+        }
+        this.syncPowerSwitches(cameras, homeConfigured && this.config.homeSwitch !== false);
+    }
+    /**
+     * One on/off switch accessory per camera while Google Home control is set up; any switch left
+     * over from an earlier run is removed when the feature is off.
+     */
+    syncPowerSwitches(cameras, wanted) {
+        for (const camera of cameras) {
+            const uuid = this.api.hap.uuid.generate(camera.getName() + ' Power Switch');
+            const existing = this.accessories.find(accessory => accessory.UUID === uuid);
+            if (!wanted) {
+                if (existing) {
+                    this.log.info('Removing camera power switch:', existing.displayName);
+                    this.api.unregisterPlatformAccessories(Settings_1.PLUGIN_NAME, Settings_1.PLATFORM_NAME, [existing]);
+                }
+                continue;
+            }
+            if (existing) {
+                new CameraPowerSwitchAccessory_1.CameraPowerSwitchAccessory(this.api, this.log, this, existing, camera);
+                this.api.updatePlatformAccessories([existing]);
+            }
+            else {
+                const accessory = new this.api.platformAccessory(camera.getDisplayName() + ' Power', uuid, 8 /* SWITCH */);
+                this.log.info('Adding camera power switch:', accessory.displayName);
+                new CameraPowerSwitchAccessory_1.CameraPowerSwitchAccessory(this.api, this.log, this, accessory, camera);
+                this.api.registerPlatformAccessories(Settings_1.PLUGIN_NAME, Settings_1.PLATFORM_NAME, [accessory]);
             }
         }
     }
