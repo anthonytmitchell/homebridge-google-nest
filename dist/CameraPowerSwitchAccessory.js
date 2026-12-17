@@ -1,6 +1,7 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.CameraPowerSwitchAccessory = void 0;
+const crypto_1 = require("crypto");
 /**
  * A plain on/off switch for one camera, shown as a normal tile in the Home app so a camera can be
  * switched on or off quickly (from its room, a widget, Siri, or an automation).
@@ -11,13 +12,14 @@ exports.CameraPowerSwitchAccessory = void 0;
  */
 class CameraPowerSwitchAccessory {
     constructor(api, log, platform, accessory, camera) {
-        var _a, _b, _c;
+        var _a, _b;
         const hap = api.hap;
         const info = (_a = accessory.getService(hap.Service.AccessoryInformation)) !== null && _a !== void 0 ? _a : accessory.addService(hap.Service.AccessoryInformation);
         info.setCharacteristic(hap.Characteristic.Manufacturer, 'Nest')
             .setCharacteristic(hap.Characteristic.Model, 'Camera power switch')
-            .setCharacteristic(hap.Characteristic.SerialNumber, ((_b = camera.getName().split('/').pop()) !== null && _b !== void 0 ? _b : 'camera') + '-power');
-        const service = (_c = accessory.getService(hap.Service.Switch)) !== null && _c !== void 0 ? _c : accessory.addService(hap.Service.Switch, accessory.displayName);
+            // HomeKit allows at most 64 characters, and a device id is longer, so use a short hash of it.
+            .setCharacteristic(hap.Characteristic.SerialNumber, (0, crypto_1.createHash)('sha1').update(camera.getName()).digest('hex').slice(0, 16) + '-power');
+        const service = (_b = accessory.getService(hap.Service.Switch)) !== null && _b !== void 0 ? _b : accessory.addService(hap.Service.Switch, accessory.displayName);
         service.getCharacteristic(hap.Characteristic.On)
             .onGet(() => {
             // Until Google Home has reported the state, say so honestly instead of guessing.

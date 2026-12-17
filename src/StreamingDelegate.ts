@@ -111,6 +111,7 @@ export abstract class StreamingDelegate<T extends CameraController> implements C
           camera.snapshotFile = file;
           const grabber = new SnapshotGrabber(this.log, camera, this.config);
           this.scheduleSnapshotChecks(grabber);
+          this.refreshWhenTurnedOn(grabber, file);
           if (this.config.snapshotOnMotion !== false) {
             camera.onMotionSnapshot = () => {
               // Skip if anything is already streaming (live view will refresh the frame itself),
@@ -244,6 +245,40 @@ export abstract class StreamingDelegate<T extends CameraController> implements C
       }
       callback(undefined, await this.camera.getSnapshot());
     })().catch((e: any) => callback(e instanceof Error ? e : new Error(String(e))));
+  }
+
+  /**
+   * When a camera that was off is switched back on, grab a fresh frame so the tile does not keep
+   * showing the last picture from before it was turned off. The camera needs a few seconds to
+   * come online, so try after 10 seconds and once more after 40 if the picture has not changed.
+   */
+  private refreshWhenTurnedOn(grabber: SnapshotGrabber, file: string): void {
+    let wasOff = false;
+    this.camera.addHomePowerListener((on: boolean) => {
+      if (!on) {
+        wasOff = true;
+        return;
+      }
+      if (!wasOff) return;
+      wasOff = false;
+
+      const turnedOnAt = Date.now();
+      const attempt = (retryLeft: boolean) => {
+        const timer = setTimeout(async () => {
+          if (Object.keys(this.ongoingSessions).length > 0 || this.camera.isTurnedOff()) return;
+          if (!grabber.isBusy() && !this.camera.streamBlockedReason()) await grabber.grab();
+          let fresh = false;
+          try {
+            fresh = fs.statSync(file).mtimeMs >= turnedOnAt;
+          } catch {
+            // no frame saved
+          }
+          if (!fresh && retryLeft) attempt(false);
+        }, retryLeft ? 10000 : 30000);
+        timer.unref?.();
+      };
+      attempt(true);
+    });
   }
 
   private static nextCheckSlot = 0;

@@ -1,3 +1,4 @@
+import {createHash} from 'crypto';
 import {API, Logger, PlatformAccessory} from 'homebridge';
 import {Platform} from './Platform';
 import {Camera} from './sdm/Camera';
@@ -22,7 +23,8 @@ export class CameraPowerSwitchAccessory {
         const info = accessory.getService(hap.Service.AccessoryInformation) ?? accessory.addService(hap.Service.AccessoryInformation);
         info.setCharacteristic(hap.Characteristic.Manufacturer, 'Nest')
             .setCharacteristic(hap.Characteristic.Model, 'Camera power switch')
-            .setCharacteristic(hap.Characteristic.SerialNumber, (camera.getName().split('/').pop() ?? 'camera') + '-power');
+            // HomeKit allows at most 64 characters, and a device id is longer, so use a short hash of it.
+            .setCharacteristic(hap.Characteristic.SerialNumber, createHash('sha1').update(camera.getName()).digest('hex').slice(0, 16) + '-power');
 
         const service = accessory.getService(hap.Service.Switch) ?? accessory.addService(hap.Service.Switch, accessory.displayName);
 

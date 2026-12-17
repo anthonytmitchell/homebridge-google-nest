@@ -50,6 +50,7 @@ export class HomeCameraControl {
         for (const camera of this.cameras) {
             camera.setHomePower = (on: boolean) => this.setPower(camera, on);
             camera.homeOffAsNoResponse = this.config.homeOffAsNoResponse !== false;
+            camera.homeStatePending = true;
         }
         this.schedule(2000);
     }
@@ -91,6 +92,8 @@ export class HomeCameraControl {
             this.logErrorThrottled(`Google Home camera control: ${error?.message ?? error}`);
         } finally {
             this.polling = false;
+            // After the first attempt (success or not), stop holding snapshot requests back.
+            for (const camera of this.cameras) camera.homeStatePending = false;
         }
     }
 
@@ -161,7 +164,8 @@ export class HomeCameraControl {
             if (found) {
                 claimed.add(found.displayName);
                 camera.homeName = found.displayName;
-                this.log.info(`Matched to Google Home camera "${found.displayName}".`, label);
+                // The id tail tells apart cameras that share a name (e.g. two "Garage Camera" accessories).
+                this.log.info(`Matched to Google Home camera "${found.displayName}" (SDM device ...${sdmId.slice(-6)}).`, label);
             } else {
                 this.log.warn(`No unique Google Home camera matches this one. To fix, add to "homeCameraNames" in the plugin settings: "${sdmId}": "<name shown in the Google Home app>". Google Home cameras seen: ${states.map(s => '"' + s.displayName + '"').join(', ')}.`, label);
             }

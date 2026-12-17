@@ -42,6 +42,7 @@ class StreamingDelegate {
                     camera.snapshotFile = file;
                     const grabber = new SnapshotGrabber_1.SnapshotGrabber(this.log, camera, this.config);
                     this.scheduleSnapshotChecks(grabber);
+                    this.refreshWhenTurnedOn(grabber, file);
                     if (this.config.snapshotOnMotion !== false) {
                         camera.onMotionSnapshot = () => {
                             var _a;
@@ -175,6 +176,44 @@ class StreamingDelegate {
             }
             callback(undefined, await this.camera.getSnapshot());
         })().catch((e) => callback(e instanceof Error ? e : new Error(String(e))));
+    }
+    /**
+     * When a camera that was off is switched back on, grab a fresh frame so the tile does not keep
+     * showing the last picture from before it was turned off. The camera needs a few seconds to
+     * come online, so try after 10 seconds and once more after 40 if the picture has not changed.
+     */
+    refreshWhenTurnedOn(grabber, file) {
+        let wasOff = false;
+        this.camera.addHomePowerListener((on) => {
+            if (!on) {
+                wasOff = true;
+                return;
+            }
+            if (!wasOff)
+                return;
+            wasOff = false;
+            const turnedOnAt = Date.now();
+            const attempt = (retryLeft) => {
+                var _a;
+                const timer = setTimeout(async () => {
+                    if (Object.keys(this.ongoingSessions).length > 0 || this.camera.isTurnedOff())
+                        return;
+                    if (!grabber.isBusy() && !this.camera.streamBlockedReason())
+                        await grabber.grab();
+                    let fresh = false;
+                    try {
+                        fresh = fs_1.default.statSync(file).mtimeMs >= turnedOnAt;
+                    }
+                    catch (_a) {
+                        // no frame saved
+                    }
+                    if (!fresh && retryLeft)
+                        attempt(false);
+                }, retryLeft ? 10000 : 30000);
+                (_a = timer.unref) === null || _a === void 0 ? void 0 : _a.call(timer);
+            };
+            attempt(true);
+        });
     }
     /**
      * Background checks: shortly after startup, then every snapshotRefreshMinutes, grab one frame

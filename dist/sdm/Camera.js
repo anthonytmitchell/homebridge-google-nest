@@ -44,6 +44,9 @@ class Camera extends Device_1.Device {
         this.homeControlActive = false;
         // Show a camera that is switched off as "No Response" in HomeKit (set from the plugin config).
         this.homeOffAsNoResponse = true;
+        // True from startup until the first read from Google Home has finished, so a snapshot request
+        // right after a restart waits briefly instead of showing a picture from before the camera was turned off.
+        this.homeStatePending = false;
         // When HomeKit (or the power switch) last sent an on/off command, so a poll that still shows the
         // old state a moment later does not flip the switch back.
         this.homePowerCommandedAt = 0;
@@ -139,6 +142,9 @@ class Camera extends Device_1.Device {
     }
     async getSnapshot() {
         var _a;
+        for (let waited = 0; this.homeStatePending && waited < 5000; waited += 250) {
+            await new Promise(resolve => setTimeout(resolve, 250));
+        }
         // A camera switched off shows a plain tile (HomeKit adds its own Off label), never a
         // stale picture of what the camera saw before it was turned off.
         if (this.isTurnedOff()) {
