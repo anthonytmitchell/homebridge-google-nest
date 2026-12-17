@@ -84,8 +84,17 @@ export abstract class Device {
             } else {
                 this.log.error(`Could not execute device command: ${describeApiError(error)}`, this.getDisplayName());
             }
+            try {
+                this.onCommandError(name, error);
+            } catch {
+                // hook must never break command handling
+            }
         }
 
         return undefined;
+    }
+
+    // Subclasses can react to failed commands (e.g. back off after rate limiting).
+    protected onCommandError(_name: string, _error: any): void {
     }
 }

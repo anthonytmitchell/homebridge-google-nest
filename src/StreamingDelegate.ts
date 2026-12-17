@@ -115,6 +115,7 @@ export abstract class StreamingDelegate<T extends CameraController> implements C
               // Skip if anything is already streaming (live view will refresh the frame itself),
               // a grab is in flight, or the cooldown hasn't passed (protects the SDM stream rate limit).
               if (Object.keys(this.ongoingSessions).length > 0 || this.handlingRecordingStreamingRequest) return;
+              if (camera.streamBlockedReason()) return;
               if (grabber.isBusy() || !grabber.cooledDown(this.config.snapshotMotionCooldown ?? 300)) return;
               grabber.grab();
             };
@@ -254,7 +255,21 @@ export abstract class StreamingDelegate<T extends CameraController> implements C
     callback(new Error(message));
   }
 
+  private lastBlockedLog = 0;
+
   async prepareStream(request: PrepareStreamRequest, callback: PrepareStreamCallback): Promise<void> {
+
+    // Don't call Google again while rate-limited or while the camera is off: retries every
+    // second just keep the rate limit going for every camera.
+    const blocked = this.camera.streamBlockedReason();
+    if (blocked) {
+      if (Date.now() - this.lastBlockedLog > 60000) {
+        this.lastBlockedLog = Date.now();
+        this.log.warn(`Not starting stream: ${blocked}`, this.camera.getDisplayName());
+      }
+      callback(new Error(blocked));
+      return;
+    }
 
     const camaraInfo = await this.camera.getCameraLiveStream();
 

@@ -10,7 +10,7 @@ import fs from "fs";
 import path from "path";
 import _ from "lodash";
 import * as Traits from "./Traits";
-import {describeApiError} from "./ApiError";
+import {describeApiError, isRateLimited} from "./ApiError";
 
 export class Camera extends Device {
 
@@ -31,8 +31,41 @@ export class Camera extends Device {
     // Where the last frame seen during a live view is kept. Set by the streaming delegate.
     snapshotFile: string | undefined;
 
-    // True when Google reports the camera as offline (turned off in the Home app, unplugged, no wifi).
+    // Google's stream quota is per project, so a rate limit hit by one camera applies to all of them.
+    private static rateLimitedUntil = 0;
+    private static readonly RATE_LIMIT_BACKOFF_MS = 60 * 1000;
+
+    // Set when Google says "The camera is not available for streaming" (turned off / unreachable).
+    private streamUnavailable = false;
+    private nextStreamAttempt = 0;
+    private static readonly UNAVAILABLE_RETRY_MS = 30 * 1000;
+
+    protected onCommandError(name: string, error: any): void {
+        if (!name.includes('CameraLiveStream')) return;
+        if (isRateLimited(error)) {
+            Camera.rateLimitedUntil = Date.now() + Camera.RATE_LIMIT_BACKOFF_MS;
+        } else if (/not available for streaming/i.test(describeApiError(error))) {
+            this.streamUnavailable = true;
+            this.nextStreamAttempt = Date.now() + Camera.UNAVAILABLE_RETRY_MS;
+        }
+    }
+
+    // A reason to refuse a stream request right now without calling Google (which only makes
+    // rate limiting worse), or undefined if it is fine to try.
+    streamBlockedReason(): string | undefined {
+        const now = Date.now();
+        if (now < Camera.rateLimitedUntil) {
+            return `Google is rate-limiting stream requests, retrying in ${Math.ceil((Camera.rateLimitedUntil - now) / 1000)}s`;
+        }
+        if (this.streamUnavailable && now < this.nextStreamAttempt) {
+            return 'camera is not available for streaming (turned off or offline)';
+        }
+        return undefined;
+    }
+
+    // True when the camera is offline: Google reports it, or it refused a stream as unavailable.
     async isOffline(): Promise<boolean> {
+        if (this.streamUnavailable) return true;
         const connectivity = await this.getTrait<Traits.Connectivity>(Traits.Constants.Connectivity);
         return connectivity?.status === Traits.ConnectivityStatusType.OFFLINE;
     }
@@ -144,15 +177,18 @@ export class Camera extends Device {
     }
 
     async generateStream(params?: string): Promise<GenerateRtspStream | GenerateWebRtcStream | undefined> {
+        let result: GenerateRtspStream | GenerateWebRtcStream | undefined;
         if ((await this.getVideoProtocol()) === Traits.ProtocolType.WEB_RTC) {
             if (!params)
                 throw new Error('Must specify params for WebRTC streams.');
-            return this.executeCommand<CameraLiveStream_GenerateWebRtcStream, GenerateWebRtcStream>(Commands.Constants.CameraLiveStream_GenerateWebRtcStream, {
+            result = await this.executeCommand<CameraLiveStream_GenerateWebRtcStream, GenerateWebRtcStream>(Commands.Constants.CameraLiveStream_GenerateWebRtcStream, {
                 offerSdp: params
             })
         } else {
-            return this.executeCommand<null, GenerateRtspStream>(Commands.Constants.CameraLiveStream_GenerateRtspStream)
+            result = await this.executeCommand<null, GenerateRtspStream>(Commands.Constants.CameraLiveStream_GenerateRtspStream)
         }
+        if (result) this.streamUnavailable = false; // camera streams again
+        return result;
     }
 
     async stopStream(id: string): Promise<void> {
