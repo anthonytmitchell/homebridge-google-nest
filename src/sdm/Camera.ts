@@ -59,6 +59,8 @@ export class Camera extends Device {
     homeConnectivity: string | undefined;
     // True once this camera is matched to a Google Home camera and its state is being read.
     homeControlActive = false;
+    // Show a camera that is switched off as "No Response" in HomeKit (set from the plugin config).
+    homeOffAsNoResponse = true;
     // Switches the camera on or off through Google Home. Set by HomeCameraControl.
     setHomePower: ((on: boolean) => Promise<void>) | undefined;
     // When HomeKit (or the power switch) last sent an on/off command, so a poll that still shows the
@@ -124,10 +126,12 @@ export class Camera extends Device {
 
     // True when the camera is offline: Google reports it, or it refused a stream as unavailable.
     async isOffline(): Promise<boolean> {
-        // With Google Home control, "off" and "unreachable" are separate: an off camera is shown
-        // by HomeKit as Off, and only a camera Google reports as OFFLINE is "No Response".
+        // With Google Home control the real state is known. A camera Google reports as OFFLINE is
+        // always "No Response" in HomeKit; a camera that is switched off is too, unless the user
+        // chose to show off cameras as plain tiles (homeOffAsNoResponse: false).
         if (this.homeControlActive && this.homePowerOn !== undefined) {
-            return this.homeConnectivity === 'OFFLINE';
+            if (this.homeConnectivity === 'OFFLINE') return true;
+            return this.homeOffAsNoResponse && this.homePowerOn === false;
         }
         if (this.streamUnavailable) return true;
         const connectivity = await this.getTrait<Traits.Connectivity>(Traits.Constants.Connectivity);

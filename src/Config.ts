@@ -39,6 +39,9 @@ export type Config = {
     homeControl?: boolean,
     // Add an on/off switch tile per camera in the Home app (default true while Google Home control is on).
     homeSwitch?: boolean,
+    // Show a camera that is switched off as "No Response" in the Home app (default true).
+    // false keeps it a plain grey tile that HomeKit labels itself.
+    homeOffAsNoResponse?: boolean,
     // Manual name matching: SDM device id (last part of its name) -> name in the Google Home app.
     homeCameraNames?: Record<string, string>
 }

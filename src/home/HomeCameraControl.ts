@@ -49,6 +49,7 @@ export class HomeCameraControl {
         this.log.info(`Google Home camera control enabled for ${this.cameras.length} camera(s).`);
         for (const camera of this.cameras) {
             camera.setHomePower = (on: boolean) => this.setPower(camera, on);
+            camera.homeOffAsNoResponse = this.config.homeOffAsNoResponse !== false;
         }
         this.schedule(2000);
     }

@@ -68,6 +68,12 @@
         "default": true,
         "required": false
       },
+      "homeOffAsNoResponse": {
+        "title": "Show a camera that is switched off as \"No Response\" in the Home app (turn off for a plain grey tile)",
+        "type": "boolean",
+        "default": true,
+        "required": false
+      },
       "homeSwitch": {
         "title": "Add an on/off switch tile for each camera in the Home app (assign it to the camera's room)",
         "type": "boolean",
