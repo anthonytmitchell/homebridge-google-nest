@@ -109,8 +109,9 @@ export abstract class StreamingDelegate<T extends CameraController> implements C
         } else {
           fs.mkdirSync(dir, {recursive: true});
           camera.snapshotFile = file;
+          const grabber = new SnapshotGrabber(this.log, camera, this.config);
+          this.scheduleSnapshotChecks(grabber);
           if (this.config.snapshotOnMotion !== false) {
-            const grabber = new SnapshotGrabber(this.log, camera, this.config);
             camera.onMotionSnapshot = () => {
               // Skip if anything is already streaming (live view will refresh the frame itself),
               // a grab is in flight, or the cooldown hasn't passed (protects the SDM stream rate limit).
@@ -204,10 +205,47 @@ export abstract class StreamingDelegate<T extends CameraController> implements C
   abstract getController(): T;
 
   handleSnapshotRequest(request: SnapshotRequest, callback: SnapshotRequestCallback): void {
-    this.camera.getSnapshot()
-        .then(result => {
-          callback(undefined, result);
-        })
+    (async () => {
+      // A camera that is off: let HomeKit show its own "No Response" instead of a picture
+      // (unless the user chose the plain grey tile).
+      if ((this.config.offlineSnapshot ?? 'noResponse') === 'noResponse' && await this.camera.isOffline()) {
+        callback(new Error('Camera is off or offline'));
+        return;
+      }
+      callback(undefined, await this.camera.getSnapshot());
+    })().catch((e: any) => callback(e instanceof Error ? e : new Error(String(e))));
+  }
+
+  private static nextCheckSlot = 0;
+
+  /**
+   * Background checks: shortly after startup, then every snapshotRefreshMinutes, grab one frame
+   * from the camera. That keeps the cached snapshot fresh and, because Google only says a camera
+   * is off when asked for a stream, lets the plugin notice off cameras without anyone opening them.
+   * Cameras already known to be off are re-checked every few minutes so turning one back on is noticed.
+   */
+  private scheduleSnapshotChecks(grabber: SnapshotGrabber): void {
+    const refreshMs = (this.config.snapshotRefreshMinutes ?? 30) * 60 * 1000;
+    const recheckOffMs = 5 * 60 * 1000;
+    const slot = StreamingDelegate.nextCheckSlot++;
+
+    const check = () => {
+      if (Object.keys(this.ongoingSessions).length > 0 || this.handlingRecordingStreamingRequest) return;
+      if (this.camera.streamBlockedReason() || grabber.isBusy()) return;
+      grabber.grab();
+    };
+
+    // Spread cameras out so they don't all ask Google for a stream at once.
+    const first = setTimeout(check, 20000 + slot * 20000);
+    first.unref?.();
+
+    const tick = setInterval(() => {
+      const due = this.camera.isStreamUnavailable()
+          ? grabber.msSinceLastGrab() >= recheckOffMs
+          : refreshMs > 0 && grabber.msSinceLastGrab() >= refreshMs;
+      if (due) check();
+    }, 60 * 1000);
+    tick.unref?.();
   }
 
   private static determineResolution(request: VideoInfo): ResolutionInfo {

@@ -51,7 +51,9 @@ class RtspNestStreamer extends NestStreamer {
         };
     }
     async teardown() {
-        await this.camera.stopStream(this.token);
+        // No token means the stream never started, so there is nothing to stop on Google's side.
+        if (this.token)
+            await this.camera.stopStream(this.token);
     }
 }
 exports.RtspNestStreamer = RtspNestStreamer;
@@ -310,7 +312,8 @@ a=sendrecv`
             this.captureStream = undefined;
         }
         try {
-            await this.camera.stopStream(this.token);
+            if (this.token)
+                await this.camera.stopStream(this.token);
         }
         catch (error) {
             this.log.error('Error stopping camera stream.', error);

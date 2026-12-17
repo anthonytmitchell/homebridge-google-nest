@@ -15,5 +15,11 @@ export type Config = {
     // Refresh the cached snapshot from a short stream when motion is detected (default true).
     snapshotOnMotion?: boolean,
     // Minimum seconds between motion-triggered refreshes (default 300).
-    snapshotMotionCooldown?: number
+    snapshotMotionCooldown?: number,
+    // Minutes between background checks that refresh each camera's snapshot and notice cameras
+    // that were turned off or on (default 30, 0 = only check once at startup).
+    snapshotRefreshMinutes?: number,
+    // How a camera that is off appears in the Home app: "noResponse" (HomeKit's own message,
+    // default) or "greyImage" (a plain grey tile).
+    offlineSnapshot?: 'noResponse' | 'greyImage'
 }

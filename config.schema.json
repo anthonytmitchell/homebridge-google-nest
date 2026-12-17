@@ -82,6 +82,24 @@
           "functionBody": "return model.snapshotOnMotion !== false"
         }
       },
+      "snapshotRefreshMinutes": {
+        "title": "Background snapshot check interval (minutes). Each check briefly opens a stream per camera to refresh its snapshot and to notice cameras that are turned off. 0 = only once at startup. Avoid on battery cameras.",
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 1440,
+        "default": 30,
+        "required": false
+      },
+      "offlineSnapshot": {
+        "title": "How a turned-off camera appears in the Home app",
+        "type": "string",
+        "default": "noResponse",
+        "oneOf": [
+          { "title": "HomeKit's own \"No Response\" message", "enum": ["noResponse"] },
+          { "title": "Plain grey tile", "enum": ["greyImage"] }
+        ],
+        "required": false
+      },
       "analyzeDuration": {
         "title": "FFmpeg Analyze Duration (microseconds)",
         "type": "integer",

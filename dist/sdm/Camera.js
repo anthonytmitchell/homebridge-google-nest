@@ -55,6 +55,10 @@ class Camera extends Device_1.Device {
             this.nextStreamAttempt = Date.now() + Camera.UNAVAILABLE_RETRY_MS;
         }
     }
+    // True once Google has refused a stream because the camera is off or unreachable.
+    isStreamUnavailable() {
+        return this.streamUnavailable;
+    }
     // A reason to refuse a stream request right now without calling Google (which only makes
     // rate limiting worse), or undefined if it is fine to try.
     streamBlockedReason() {

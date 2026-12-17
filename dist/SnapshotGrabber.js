@@ -6,7 +6,10 @@ const stream_1 = require("stream");
 const NestStreamer_1 = require("./NestStreamer");
 /**
  * Opens a short Nest stream, saves one frame to camera.snapshotFile, and closes the stream.
- * Used to refresh the cached snapshot on motion events. Never throws.
+ * Used to refresh the cached snapshot on motion events and on a timer. It also doubles as a
+ * probe: if Google refuses the stream because the camera is off, the camera records that
+ * (see Camera.onCommandError), so offline cameras are noticed without anyone opening them.
+ * Never throws.
  */
 class SnapshotGrabber {
     constructor(log, camera, config) {
@@ -14,14 +17,18 @@ class SnapshotGrabber {
         this.camera = camera;
         this.config = config;
         this.busy = false;
-        this.lastGrab = 0;
+        this.lastGrab = Date.now(); // counts from startup, so scheduled checks stay staggered
     }
     isBusy() {
         return this.busy;
     }
+    /** Milliseconds since the last grab attempt. */
+    msSinceLastGrab() {
+        return Date.now() - this.lastGrab;
+    }
     /** True if enough time has passed since the last grab (cooldown in seconds). */
     cooledDown(cooldownSeconds) {
-        return Date.now() - this.lastGrab >= cooldownSeconds * 1000;
+        return this.msSinceLastGrab() >= cooldownSeconds * 1000;
     }
     async grab() {
         var _a, _b;
@@ -31,12 +38,11 @@ class SnapshotGrabber {
         this.busy = true;
         this.lastGrab = Date.now();
         const name = this.camera.getDisplayName();
-        const streamer = await (0, NestStreamer_1.getStreamer)(this.log, this.camera, this.config);
-        let initialized = false;
+        let streamer;
         try {
-            this.log.debug('Grabbing snapshot after motion.', name);
+            this.log.debug('Grabbing snapshot frame.', name);
+            streamer = await (0, NestStreamer_1.getStreamer)(this.log, this.camera, this.config);
             const nestStream = await streamer.initialize();
-            initialized = true;
             const args = nestStream.args +
                 ' -an -sn -dn -frames:v 1' +
                 ' -vf scale=1280:-2' +
@@ -77,7 +83,9 @@ class SnapshotGrabber {
             this.log.debug(`Snapshot grab failed: ${(_a = e === null || e === void 0 ? void 0 : e.message) !== null && _a !== void 0 ? _a : e}`, name);
         }
         finally {
-            if (initialized) {
+            // Always release sockets / peer connections, even if the stream never started
+            // (teardown skips the Google call when there is no stream to stop).
+            if (streamer) {
                 try {
                     await streamer.teardown();
                 }

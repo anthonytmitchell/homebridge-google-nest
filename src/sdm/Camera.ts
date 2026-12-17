@@ -50,6 +50,11 @@ export class Camera extends Device {
         }
     }
 
+    // True once Google has refused a stream because the camera is off or unreachable.
+    isStreamUnavailable(): boolean {
+        return this.streamUnavailable;
+    }
+
     // A reason to refuse a stream request right now without calling Google (which only makes
     // rate limiting worse), or undefined if it is fine to try.
     streamBlockedReason(): string | undefined {
