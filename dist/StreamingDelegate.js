@@ -283,6 +283,7 @@ class StreamingDelegate {
         // so the Home app has a real snapshot to show after the live view closes.
         if (this.camera.snapshotFile) {
             const interval = (_a = this.config.snapshotInterval) !== null && _a !== void 0 ? _a : 10;
+            this.log.debug(`Saving a snapshot frame every ${interval}s to ${this.camera.snapshotFile}`, this.camera.getDisplayName());
             ffmpegArgs += // Snapshot cache
                 ' -an -sn -dn' +
                     ` -vf fps=1/${interval},scale=1280:-2` +

@@ -41,19 +41,35 @@ class Camera extends Device_1.Device {
     getDisplayName() {
         return this.displayName ? this.displayName + ' Camera' : 'Unknown';
     }
+    // True when Google reports the camera as offline (turned off in the Home app, unplugged, no wifi).
+    async isOffline() {
+        const connectivity = await this.getTrait(Traits.Constants.Connectivity);
+        return (connectivity === null || connectivity === void 0 ? void 0 : connectivity.status) === Traits.ConnectivityStatusType.OFFLINE;
+    }
     async getSnapshot() {
+        var _a;
+        // An offline camera gets a clear message instead of a stale picture or a logo.
+        if (await this.isOffline()) {
+            this.log.debug('Snapshot: camera is offline, using offline image.', this.getDisplayName());
+            return await fs_1.default.promises.readFile(path_1.default.join(__dirname, "..", "res", "camera-offline.jpg"));
+        }
         if (this.image)
             return this.image;
         // Last frame cached from a live view (any age is better than a logo).
         if (this.snapshotFile) {
             try {
                 const cached = await fs_1.default.promises.readFile(this.snapshotFile);
-                if (cached.length > 0)
+                if (cached.length > 0) {
+                    this.log.debug(`Snapshot: using cached frame ${this.snapshotFile} (${cached.length} bytes).`, this.getDisplayName());
                     return cached;
+                }
             }
-            catch (_a) {
-                // no cached frame yet, fall through to the placeholder logo
+            catch (e) {
+                this.log.debug(`Snapshot: no cached frame at ${this.snapshotFile} (${(_a = e === null || e === void 0 ? void 0 : e.code) !== null && _a !== void 0 ? _a : e}).`, this.getDisplayName());
             }
+        }
+        else {
+            this.log.debug('Snapshot: caching is not enabled for this camera.', this.getDisplayName());
         }
         //Nest cams do not have any method to get a current snapshot,
         //starting streams up just to retrieve one is slow and will cause

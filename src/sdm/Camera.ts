@@ -31,17 +31,34 @@ export class Camera extends Device {
     // Where the last frame seen during a live view is kept. Set by the streaming delegate.
     snapshotFile: string | undefined;
 
+    // True when Google reports the camera as offline (turned off in the Home app, unplugged, no wifi).
+    async isOffline(): Promise<boolean> {
+        const connectivity = await this.getTrait<Traits.Connectivity>(Traits.Constants.Connectivity);
+        return connectivity?.status === Traits.ConnectivityStatusType.OFFLINE;
+    }
+
     async getSnapshot(): Promise<Buffer | undefined> {
+        // An offline camera gets a clear message instead of a stale picture or a logo.
+        if (await this.isOffline()) {
+            this.log.debug('Snapshot: camera is offline, using offline image.', this.getDisplayName());
+            return await fs.promises.readFile(path.join(__dirname, "..", "res", "camera-offline.jpg"));
+        }
+
         if (this.image) return this.image;
 
         // Last frame cached from a live view (any age is better than a logo).
         if (this.snapshotFile) {
             try {
                 const cached = await fs.promises.readFile(this.snapshotFile);
-                if (cached.length > 0) return cached;
-            } catch {
-                // no cached frame yet, fall through to the placeholder logo
+                if (cached.length > 0) {
+                    this.log.debug(`Snapshot: using cached frame ${this.snapshotFile} (${cached.length} bytes).`, this.getDisplayName());
+                    return cached;
+                }
+            } catch (e: any) {
+                this.log.debug(`Snapshot: no cached frame at ${this.snapshotFile} (${e?.code ?? e}).`, this.getDisplayName());
             }
+        } else {
+            this.log.debug('Snapshot: caching is not enabled for this camera.', this.getDisplayName());
         }
 
         //Nest cams do not have any method to get a current snapshot,

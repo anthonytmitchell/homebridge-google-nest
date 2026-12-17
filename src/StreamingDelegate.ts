@@ -383,6 +383,7 @@ export abstract class StreamingDelegate<T extends CameraController> implements C
     // so the Home app has a real snapshot to show after the live view closes.
     if (this.camera.snapshotFile) {
       const interval = this.config.snapshotInterval ?? 10;
+      this.log.debug(`Saving a snapshot frame every ${interval}s to ${this.camera.snapshotFile}`, this.camera.getDisplayName());
       ffmpegArgs += // Snapshot cache
           ' -an -sn -dn' +
           ` -vf fps=1/${interval},scale=1280:-2` +
