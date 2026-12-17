@@ -21,6 +21,7 @@ import EcoMode = require('./EcoMode');
 import {FanAccessory} from "./FanAccessory";
 import {Device} from "./sdm/Device";
 import {UnknownDevice} from "./sdm/UnknownDevice";
+import {HomeCameraControl} from "./home/HomeCameraControl";
 
 let IEcoMode: any;
 
@@ -36,6 +37,7 @@ export class Platform implements DynamicPlatformPlugin {
     private readonly accessories: PlatformAccessory[] = [];
     private readonly EcoMode;
     private readonly config: Config;
+    private homeControl: HomeCameraControl | undefined;
 
     constructor(
         public readonly log: Logger,
@@ -179,6 +181,16 @@ export class Platform implements DynamicPlatformPlugin {
                         this.api.registerPlatformAccessories(PLUGIN_NAME, PLATFORM_NAME, [fanPlatformAccessory]);
                         break;
                 }
+            }
+        }
+
+        // Optional: read and switch camera on/off through Google Home.
+        if (HomeCameraControl.isConfigured(this.config) && !this.homeControl) {
+            const cameras = devices.filter((device): device is Camera => device instanceof Camera);
+            if (cameras.length > 0) {
+                this.homeControl = new HomeCameraControl(this.log, this.config, cameras);
+                this.homeControl.start();
+                this.api.on('shutdown', () => this.homeControl?.stop());
             }
         }
     }

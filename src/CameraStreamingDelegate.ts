@@ -8,6 +8,7 @@ export class CameraStreamingDelegate extends StreamingDelegate<CameraController>
     constructor(log: Logger, api: API, platform: Platform, camera: Camera, accessory: PlatformAccessory) {
         super(log, api, platform, camera, accessory);
         this.controller = new this.hap.CameraController(this.options);
+        this.bindHomePower();
     }
 
     getController(): CameraController {

@@ -134,6 +134,36 @@ class StreamingDelegate {
             }
         };
     }
+    /**
+     * Connects HomeKit's own camera on/off switch (HomeKitCameraActive) to Google Home: switching it
+     * in the Home app sends the on/off command, and the state read from Google Home updates it.
+     * Subclasses call this once after creating the controller.
+     */
+    bindHomePower() {
+        var _a;
+        const operatingMode = (_a = this.controller.recordingManagement) === null || _a === void 0 ? void 0 : _a.operatingModeService;
+        if (!operatingMode)
+            return;
+        const Active = this.hap.Characteristic.HomeKitCameraActive;
+        const characteristic = operatingMode.getCharacteristic(Active);
+        this.camera.onHomePowerState = (on) => {
+            characteristic.updateValue(on ? Active.ON : Active.OFF);
+        };
+        characteristic.onSet(async (value) => {
+            var _a;
+            // Without Google Home control configured this stays a HomeKit-only setting, as before.
+            if (!this.camera.setHomePower)
+                return;
+            const on = value === Active.ON || value === true;
+            try {
+                await this.camera.setHomePower(on);
+            }
+            catch (e) {
+                this.log.error(`Could not turn the camera ${on ? 'on' : 'off'}: ${(_a = e === null || e === void 0 ? void 0 : e.message) !== null && _a !== void 0 ? _a : e}`, this.camera.getDisplayName());
+                throw new this.hap.HapStatusError(-70402 /* SERVICE_COMMUNICATION_FAILURE */);
+            }
+        });
+    }
     handleSnapshotRequest(request, callback) {
         (async () => {
             var _a;

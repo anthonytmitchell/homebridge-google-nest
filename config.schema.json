@@ -57,6 +57,30 @@
           "functionBody": "return model.showFan"
         }
       },
+      "homeRefreshToken": {
+        "title": "Google Home refresh token (optional). Turns on camera on/off from HomeKit and reads each camera's real on/off state. Uses the same Client ID and Secret as above unless you set others in the config file.",
+        "type": "string",
+        "required": false
+      },
+      "homeControl": {
+        "title": "Use Google Home camera on/off (when a Google Home refresh token is set)",
+        "type": "boolean",
+        "default": true,
+        "required": false
+      },
+      "homePollSeconds": {
+        "title": "How often to read each camera's on/off state from Google Home (seconds)",
+        "type": "integer",
+        "minimum": 15,
+        "maximum": 3600,
+        "default": 60,
+        "required": false
+      },
+      "homeStructureId": {
+        "title": "Google Home structure id to use (leave empty unless you have several homes)",
+        "type": "string",
+        "required": false
+      },
       "snapshotInterval": {
         "title": "Snapshot cache interval (seconds). While a live view is open, a frame is saved this often and shown as the camera's snapshot afterwards. 0 turns it off.",
         "type": "integer",

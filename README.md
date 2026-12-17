@@ -13,6 +13,26 @@ A Homebridge plugin for Google Nest devices that uses the [Google Smart Device M
 
 This package is not affiliated with, provided, endorsed, or supported by Google in any way.  It is intended for personal, non-commercial use only.  Please review the [Google Smart Device Management Terms of Service](https://developers.google.com/nest/device-access/tos) to ensure that your usage of this package is not in violation.
 
+# About this fork
+
+This is a fork of [potmat/homebridge-google-nest-sdm](https://github.com/potmat/homebridge-google-nest-sdm) (ISC license, kept in `LICENSE`). Changes in this fork:
+
+- **Snapshots:** the last frame from a live view is cached and shown as the camera's snapshot; frames are refreshed on motion and by a background check (`snapshotInterval`, `snapshotOnMotion`, `snapshotMotionCooldown`, `snapshotRefreshMinutes`).
+- **Cameras that are off or unreachable:** requests are not repeated against Google's rate limit, and HomeKit shows the right state.
+- **Camera on/off from HomeKit (optional):** with a Google Home refresh token, HomeKit's native camera on/off switch turns the camera on or off, and each camera's real on/off state is read from Google. This uses Google's official Google Home MCP server (early access; it currently requires a Google Home Premium Advanced subscription). Nothing is copied from unofficial Nest/Google Home libraries and no browser cookies are used.
+
+## Google Home camera on/off setup
+
+1. In the Google Cloud project that holds your OAuth client, enable the **Home API**.
+2. Run `tools/get-home-refresh-token.ps1` (PowerShell). It signs you in with Google and copies a refresh token to your clipboard without printing it.
+3. In the plugin settings, paste the token into **Google Home refresh token**, save, and restart Homebridge.
+
+Each SDM camera is matched to its Google Home camera by name. If a camera cannot be matched (for example two cameras with the same room name), the log prints the exact line to add to `homeCameraNames` in `config.json`:
+
+    "homeCameraNames": { "<sdm device id>": "<name shown in the Google Home app>" }
+
+Treat the refresh token like a password. Turn the feature off at any time with `"homeControl": false`.
+
 # Installation
 
 ``npm install -g --unsafe-perm homebridge-google-nest-sdm``

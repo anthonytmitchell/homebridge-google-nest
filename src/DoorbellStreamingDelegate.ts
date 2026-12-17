@@ -8,6 +8,7 @@ export class DoorbellStreamingDelegate extends StreamingDelegate<DoorbellControl
     constructor(log: Logger, api: API, platform: Platform, camera: Camera, accessory: PlatformAccessory) {
         super(log, api, platform, camera, accessory);
         this.controller = new this.hap.DoorbellController(this.options);
+        this.bindHomePower();
     }
 
     getController(): DoorbellController {

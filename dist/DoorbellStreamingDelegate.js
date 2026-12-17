@@ -6,6 +6,7 @@ class DoorbellStreamingDelegate extends StreamingDelegate_1.StreamingDelegate {
     constructor(log, api, platform, camera, accessory) {
         super(log, api, platform, camera, accessory);
         this.controller = new this.hap.DoorbellController(this.options);
+        this.bindHomePower();
     }
     getController() {
         return this.controller;

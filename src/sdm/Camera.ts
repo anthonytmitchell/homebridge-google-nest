@@ -50,6 +50,36 @@ export class Camera extends Device {
         }
     }
 
+    // ---- Google Home control (set up by HomeCameraControl when a Home refresh token is configured)
+    // Name matched in the Google Home app, e.g. "Kitchen Camera".
+    homeName: string | undefined;
+    // True/false once Google Home has told us whether streaming is on; undefined until known.
+    homePowerOn: boolean | undefined;
+    // ONLINE / OFFLINE / PARTIAL_ONLINE as reported by Google Home.
+    homeConnectivity: string | undefined;
+    // True once this camera is matched to a Google Home camera and its state is being read.
+    homeControlActive = false;
+    // Switches the camera on or off through Google Home. Set by HomeCameraControl.
+    setHomePower: ((on: boolean) => Promise<void>) | undefined;
+    // Called when the on/off state read from Google Home changes (to update HomeKit).
+    onHomePowerState: ((on: boolean) => void) | undefined;
+
+    // The name set for the camera in the Google Home / Nest app, when SDM reports it.
+    getCustomName(): string | undefined {
+        const info = this.device?.traits?.[Traits.Constants.Info] as Traits.Info | undefined;
+        return info?.customName || undefined;
+    }
+
+    // The room name SDM reports (the plugin shows "<room> Camera").
+    getRoomName(): string | undefined {
+        return this.displayName || undefined;
+    }
+
+    // True when Google Home says the camera is switched off (not the same as unreachable).
+    isTurnedOff(): boolean {
+        return this.homeControlActive && this.homePowerOn === false;
+    }
+
     // True once Google has refused a stream because the camera is off or unreachable.
     isStreamUnavailable(): boolean {
         return this.streamUnavailable;
@@ -58,6 +88,7 @@ export class Camera extends Device {
     // A reason to refuse a stream request right now without calling Google (which only makes
     // rate limiting worse), or undefined if it is fine to try.
     streamBlockedReason(): string | undefined {
+        if (this.isTurnedOff()) return 'camera is turned off';
         const now = Date.now();
         if (now < Camera.rateLimitedUntil) {
             return `Google is rate-limiting stream requests, retrying in ${Math.ceil((Camera.rateLimitedUntil - now) / 1000)}s`;
@@ -70,6 +101,11 @@ export class Camera extends Device {
 
     // True when the camera is offline: Google reports it, or it refused a stream as unavailable.
     async isOffline(): Promise<boolean> {
+        // With Google Home control, "off" and "unreachable" are separate: an off camera is shown
+        // by HomeKit as Off, and only a camera Google reports as OFFLINE is "No Response".
+        if (this.homeControlActive && this.homePowerOn !== undefined) {
+            return this.homeConnectivity === 'OFFLINE';
+        }
         if (this.streamUnavailable) return true;
         const connectivity = await this.getTrait<Traits.Connectivity>(Traits.Constants.Connectivity);
         return connectivity?.status === Traits.ConnectivityStatusType.OFFLINE;
@@ -85,6 +121,13 @@ export class Camera extends Device {
     }
 
     async getSnapshot(): Promise<Buffer | undefined> {
+        // A camera switched off shows a plain tile (HomeKit adds its own Off label), never a
+        // stale picture of what the camera saw before it was turned off.
+        if (this.isTurnedOff()) {
+            this.noteSnapshotSource('plain grey tile (camera is turned off)');
+            return await fs.promises.readFile(path.join(__dirname, "..", "res", "camera-offline.jpg"));
+        }
+
         // An offline camera gets a clear message instead of a stale picture or a logo.
         if (await this.isOffline()) {
             this.noteSnapshotSource('offline image (Google reports the camera as OFFLINE)');

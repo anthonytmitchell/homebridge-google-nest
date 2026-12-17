@@ -12,6 +12,7 @@ const DoorbellAccessory_1 = require("./DoorbellAccessory");
 const EcoMode = require("./EcoMode");
 const FanAccessory_1 = require("./FanAccessory");
 const UnknownDevice_1 = require("./sdm/UnknownDevice");
+const HomeCameraControl_1 = require("./home/HomeCameraControl");
 let IEcoMode;
 /**
  * HomebridgePlatform
@@ -144,6 +145,15 @@ class Platform {
                         this.api.registerPlatformAccessories(Settings_1.PLUGIN_NAME, Settings_1.PLATFORM_NAME, [fanPlatformAccessory]);
                         break;
                 }
+            }
+        }
+        // Optional: read and switch camera on/off through Google Home.
+        if (HomeCameraControl_1.HomeCameraControl.isConfigured(this.config) && !this.homeControl) {
+            const cameras = devices.filter((device) => device instanceof Camera_1.Camera);
+            if (cameras.length > 0) {
+                this.homeControl = new HomeCameraControl_1.HomeCameraControl(this.log, this.config, cameras);
+                this.homeControl.start();
+                this.api.on('shutdown', () => { var _a; return (_a = this.homeControl) === null || _a === void 0 ? void 0 : _a.stop(); });
             }
         }
     }

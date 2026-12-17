@@ -204,6 +204,35 @@ export abstract class StreamingDelegate<T extends CameraController> implements C
 
   abstract getController(): T;
 
+  /**
+   * Connects HomeKit's own camera on/off switch (HomeKitCameraActive) to Google Home: switching it
+   * in the Home app sends the on/off command, and the state read from Google Home updates it.
+   * Subclasses call this once after creating the controller.
+   */
+  protected bindHomePower(): void {
+    const operatingMode = this.controller.recordingManagement?.operatingModeService;
+    if (!operatingMode) return;
+
+    const Active = this.hap.Characteristic.HomeKitCameraActive;
+    const characteristic = operatingMode.getCharacteristic(Active);
+
+    this.camera.onHomePowerState = (on: boolean) => {
+      characteristic.updateValue(on ? Active.ON : Active.OFF);
+    };
+
+    characteristic.onSet(async (value) => {
+      // Without Google Home control configured this stays a HomeKit-only setting, as before.
+      if (!this.camera.setHomePower) return;
+      const on = value === Active.ON || value === true;
+      try {
+        await this.camera.setHomePower(on);
+      } catch (e: any) {
+        this.log.error(`Could not turn the camera ${on ? 'on' : 'off'}: ${e?.message ?? e}`, this.camera.getDisplayName());
+        throw new this.hap.HapStatusError(this.hap.HAPStatus.SERVICE_COMMUNICATION_FAILURE);
+      }
+    });
+  }
+
   handleSnapshotRequest(request: SnapshotRequest, callback: SnapshotRequestCallback): void {
     (async () => {
       // A camera that is off: let HomeKit show its own "No Response" instead of a picture
